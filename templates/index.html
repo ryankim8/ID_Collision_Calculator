@@ -289,7 +289,7 @@
         }
 
         // Cap the run so huge keyspaces (e.g. SSNs) don't freeze the tab or flood the DOM with lines.
-        const maxN = Math.max(20, Math.min(100000, Math.ceil(Math.sqrt(2 * N * Math.log(2)) * 3)));
+        const maxN = Math.max(20, Math.min(200000, Math.ceil(Math.sqrt(2 * N * Math.log(2)) * 3)));
         document.getElementById('chart-subtitle').textContent = 'Keyspace: ' + N.toLocaleString() + ' possible IDs';
 
         const t0 = performance.now();
