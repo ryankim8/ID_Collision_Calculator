@@ -158,19 +158,10 @@
         </li>
 
         <li>
-          <b>Kaminsky DNS attack (2008):</b> DNS (the internet's address book) matched each reply to its
-          question using only a 16-bit number, so there were just 65,536 possible values. Thanks to the
-          birthday paradox, an attacker sending a modest number of fake replies had a good chance of
-          matching one, and could redirect people to the wrong website. Fortunately, servers worldwide were
-          patched to add more randomness.
-          <a href="https://lwn.net/Articles/293069" target="_blank" rel="noopener">Source</a>
-        </li>
-
-        <li>
           <b>UUIDs (random unique IDs):</b> Many apps label records with random 128-bit IDs called UUIDs,
-          basically 122 random bits. You would need to generate roughly 1.9 &times; 10<sup>18</sup> of them for a 50% chance that two match, so collisions are
-          practically never a concern. Engineers use the birthday paradox concept to decide how long an ID
-          needs to be. 
+          basically 122 random bits. You would need to generate roughly 2.7 &times; 10<sup>18</sup> of them
+          for a 50% chance that two match, so collisions are practically never a concern. Engineers use the
+          birthday paradox concept to decide how long an ID needs to be.
           <a href="https://www.rfc-editor.org/rfc/rfc9562.txt" target="_blank" rel="noopener">Source (official standard)</a>
           &middot;
           <a href="https://arxiv.org/pdf/2509.08969" target="_blank" rel="noopener">Math</a>

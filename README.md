@@ -3,7 +3,7 @@
 An interactive web application that calculates the probability of generating duplicate IDs within a given ID format using the birthday problem.
 
 ## Link
-https://id-collision-calculator.onrender.com/
+https://id-collision-calculator.onrender.com/ \
 Might take a minute to boot up because I'm using Render's free tier, sorry
 im a broke college student
 
@@ -26,6 +26,7 @@ im a broke college student
 
 - Python (Flask)
 - HTML, CSS, JavaScript
+- Chart.js, KaTeX
 
 ## AI Usage
 
