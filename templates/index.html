@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive ID Collision Calculator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }] });"></script>
+</head>
+<body>
+  <main style="max-width: 700px; margin: 0 auto; text-align: left;">
+    <h1>Interactive ID Collision Calculator</h1>
+    <p>
+      Student IDs, order numbers, and verification codes all need to be unique.
+      But when IDs are generated at random, two of them can end up identical.
+      That is a <b>collision</b>. For example, a 4-digit ID has 10,000 possible values,
+      yet after only 100 random IDs the chance that a collision has happened is about <b>39%</b>.
+      The goal of this website is to help visualize how quickly collisions can occur with different ID formats.
+    </p>
+    <hr>
+    <form method="post">
+      <input type="hidden" name="previous" value="{{ selected }}">
+
+      <p style="white-space: nowrap;"><b>1.</b> Choose your ID format.
+        <select id="id-format" name="id_format" onchange="this.form.submit()">
+          <option value="numeric4" {% if selected == "numeric4" %}selected{% endif %}>4-digit numeric</option>
+          <option value="Social Security Number" {% if selected == "Social Security Number" %}selected{% endif %}>Social Security Number</option>
+          <option value="custom" {% if selected == "custom" %}selected{% endif %}>Custom</option>
+        </select>
+        <span> (# = digit, max 10 digits)</span>
+      </p>
+      <p>
+        <label for="format">Format:</label>
+        <input type="text" id="format" name="format" value="{{ id_format }}" maxlength="10" oninput="document.getElementById('id-format').value = 'custom'; checkFormat(this.value)">
+        <span id="format-error" style="color: #ff8080; font-size: 0.9em;">{% if error %}{{ error }}{% endif %}</span>
+      </p>
+    </form>
+
+    <div style="display: flex; align-items: center; width: 50%; margin-top: 8px;">
+      <b style="margin-right: 8px;">2.</b>
+      <button type="button" id="run-btn">Simulate</button>
+      <span id="sim-status" style="margin-left: 10px; color: #9a9a9a;"></span>
+    </div>
+
+    <div id="sim-panels" style="display: flex; flex-direction: column; gap: 16px; margin-top: 12px;">
+      <div class="panel">
+        <div class="panel-title">Collision probability</div>
+        <div id="chart-subtitle" class="panel-subtitle"></div>
+        <canvas id="chart"></canvas>
+      </div>
+      <div class="panel" style="text-align: left;">
+        <div class="panel-title">Generated IDs</div>
+        <div style="display: flex; gap: 16px; align-items: stretch;">
+          <div id="log" class="terminal" style="flex: 1 1 60%; min-width: 0;" tabindex="0" aria-label="Generated ID log"></div>
+          <div id="stats" class="stats-box" style="flex: 1 1 40%; min-width: 0;">
+            <div class="stats-row"><span>Combinations</span><span id="stat-keyspace">-</span></div>
+            <div class="stats-row"><span>Collision at</span><span id="stat-collision">-</span></div>
+
+            <div class="stats-row" style="margin-top: 20px;"><span>Median of 3 runs</span><span id="stat-sim-3">-</span></div>
+            <div class="stats-row"><span>Median of 5 runs</span><span id="stat-sim-5">-</span></div>
+            <div class="stats-row"><span>Median of 10 runs</span><span id="stat-sim-10">-</span></div>
+
+            <div class="stats-row" style="margin-top: 20px;"><span>Runtime</span><span id="stat-runtime">-</span></div>
+            <div class="stats-row"><span>IDs / sec</span><span id="stat-rate">-</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px; text-align: left;">
+      <div class="panel-title">Explanation</div>
+
+      <p style="margin-top: 10px;"><b>Pigeonhole Principle:</b> If there are $N$ possible 
+        IDs, you're guaranteed a collision after $N + 1$ of them. For example, a year (excluding leaps!)
+        has 365 days, so in a group of more than 365 people, there is guaranteed to be
+        at least 2 people who share the same birthday.
+        
+      <p>However, the chance that 2 people share the same birthday happens much sooner than you'd think.
+        <br>
+        <br><b>Birthday Problem:</b> In the same scenario above, after randomly picking
+        only 23 people, the probability that at least 2 people share a birthday is about 50%.
+        Intuitively, you are not only comparing one person to the 22 other 
+        people, but also doing the same comparison for each of the 23 people.
+      </p>
+
+      <p>To get the exact probability, think, in a group of people, there are 2 possibilities:
+        <br>1. No one has the same birthday
+        <br>2. There are at least 2 people that share the same birthday.
+        <br><br>
+        So if we compute the probability of possibility 1 (no same), the probability of 
+        possibility 2 (at least 1 same) is just: 1 - P(no same).
+      </p>
+      <br>
+
+      <img src="{{ url_for('static', filename='Math55.png') }}" alt="Combinatorics Lesson (10-26)">
+      <i>Ordered because people are distinct, so which person gets which birthday matters </i>
+
+      <p>
+        <br>$$P(\text{no same}) = 
+        \frac{\text{repetition not allowed}}{\text{repetition allowed}} = 
+        \frac{n!}{(n - k)! \cdot n^{k}}$$
+
+        <br>$$1 - P(\text{no same}) = P(\text{at least 1 same})$$
+      </p>
+      <p>
+        With n = 365, k = 23 $$P(\text{no same}) = \frac{365!}{(365 - 23)! \cdot 365^{23}} \approx 0.4927$$
+        <br>$$1 - .4927 = .5073 \approx 50.73\%$$
+        Randomly picking 23 people, the probability that at least 2 people share the 
+        same birthday is about <b>50.73%.</b>
+      </p>
+
+      <p><b>4-digit ID Example:</b></p>
+      <p>
+        With n = 10000, k = 100 $$P(\text{no same}) = \frac{10000!}{(10000 - 100)! \cdot 10000^{100}} \approx 0.6086$$
+        <br>$$1 - .6086 = .3914 \approx 39.14\%$$
+        Randomly picking 100 4-digit ids, the probability that at least 2 ids are the 
+        same is about <b>39.14%</b>
+      </p>
+    </div>
+
+    <div class="panel" style="margin-top: 16px; text-align: left;">
+      <div class="panel-title">Real-World Applications</div>
+      <p>
+        The above concept of collision is often applied whenever randomly generated 
+        values must be unique.
+      </p>
+      <style>
+        .collision-list li { margin-bottom: 16px; }
+        .collision-list a { color: #fff; text-decoration: underline; }
+      </style>
+
+      <ol class="collision-list">
+        <li>
+          <b>SHAttered (2017):</b> Researchers made two different PDF files that produce the exact same
+          digital fingerprint under SHA-1, a hashing method that was widely trusted to keep files
+          from being faked. Collisions like this let someone swap a file for a fake one without being
+          detected. 
+          <a href="https://shattered.io" target="_blank" rel="noopener">Source</a>
+        </li>
+
+        <li>
+          <b>Fake website certificate (2008):</b> Researchers used a collision in an older fingerprint
+          method called MD5 to create a fake "certificate authority," a certificate that browsers trust
+          to prove a website is real. It was trusted by all common browsers, which would have let them
+          impersonate almost any secure website. This caused the industry to move off of MD5.
+          <a href="https://marc-stevens.nl/research/hashclash/rogue-ca/" target="_blank" rel="noopener">Source</a>
+        </li>
+
+        <li>
+          <b>Sweet32 (2016):</b> Some older encryption (3DES) scrambles data in small 64-bit chunks, and
+          after about 32 GB of data in one connection, repeated chunks become likely. These repeated chunks
+          leak information about the encrypted data.
+          <a href="https://sweet32.info/" target="_blank" rel="noopener">Source</a>
+        </li>
+
+        <li>
+          <b>Kaminsky DNS attack (2008):</b> DNS (the internet's address book) matched each reply to its
+          question using only a 16-bit number, so there were just 65,536 possible values. Thanks to the
+          birthday paradox, an attacker sending a modest number of fake replies had a good chance of
+          matching one, and could redirect people to the wrong website. Fortunately, servers worldwide were
+          patched to add more randomness.
+          <a href="https://lwn.net/Articles/293069" target="_blank" rel="noopener">Source</a>
+        </li>
+
+        <li>
+          <b>UUIDs (random unique IDs):</b> Many apps label records with random 128-bit IDs called UUIDs,
+          basically 122 random bits. You would need to generate roughly 1.9 &times; 10<sup>18</sup> of them for a 50% chance that two match, so collisions are
+          practically never a concern. Engineers use the birthday paradox concept to decide how long an ID
+          needs to be. 
+          <a href="https://www.rfc-editor.org/rfc/rfc9562.txt" target="_blank" rel="noopener">Source (official standard)</a>
+          &middot;
+          <a href="https://arxiv.org/pdf/2509.08969" target="_blank" rel="noopener">Math</a>
+        </li>
+      </ol>
+    </div>
+    <p style="text-align: center;">
+      <a href="https://github.com/ryankim8/ID_Collision_Calculator" target="_blank" rel="noopener" style="color: #fff; text-decoration: underline;">GitHub Repo</a>
+    </p>
+  </main>
+
+  <script>
+    function checkFormat(value) {
+      const errorEl = document.getElementById('format-error');
+      errorEl.textContent = /^#{0,10}$/.test(value) ? '' : 'Format can only contain #, up to 10 digits.';
+    }
+
+    function keyspaceSize(format) {
+      return Math.pow(10, format.length);
+    }
+
+    function generateId(format) {
+      let out = '';
+      for (let i = 0; i < format.length; i++) out += (Math.random() * 10) | 0;
+      return out;
+    }
+
+    // Birthday-paradox approximation: P(collision by n draws) = 1 - exp(-n(n-1)/(2N))
+    function theoreticalP(n, N) {
+      return Math.min(100, Math.max(0, (1 - Math.exp(-(n * (n - 1)) / (2 * N))) * 100));
+    }
+
+    let chart;
+    // entries[i] holds the ID generated at count i+1; tooltips look IDs up by x position.
+    function renderChart(N, maxN, collisionPoint, entries) {
+      const curve = [];
+      for (let n = 0; n <= maxN; n++) curve.push({ x: n, y: theoreticalP(n, N) });
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById('chart'), {
+        data: {
+          datasets: [
+            {
+              type: 'line', label: 'Theoretical probability', data: curve,
+              borderColor: '#3987e5', borderWidth: 2, pointRadius: 0, pointHitRadius: 6, tension: 0.15,
+            },
+            {
+              type: 'scatter', label: 'Actual collision', data: collisionPoint ? [collisionPoint] : [],
+              backgroundColor: '#e66767', pointRadius: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          animation: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { type: 'linear', title: { display: true, text: 'IDs generated', color: '#9a9a9a' }, ticks: { color: '#9a9a9a' }, grid: { color: '#3a3a3a' } },
+            y: { min: 0, max: 100, title: { display: true, text: 'Collision probability (%)', color: '#9a9a9a' }, ticks: { color: '#9a9a9a', callback: (v) => v + '%' }, grid: { color: '#3a3a3a' } },
+          },
+          plugins: {
+            legend: { labels: { color: '#cfcfcf' } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const n = Math.round(items[0].parsed.x);
+                  const entry = entries && entries[n - 1];
+                  return entry ? ['ID #' + entry.i + ': ' + entry.id + (entry.collidesWith ? ' (collides with #' + entry.collidesWith + ')' : '')] : [];
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    let running = false;
+
+    // One silent run: returns the ID count at first collision, or null if none by maxN.
+    function simulateOnce(format, maxN) {
+      const seen = new Set();
+      for (let i = 1; i <= maxN; i++) {
+        const id = generateId(format);
+        if (seen.has(id)) return i;
+        seen.add(id);
+      }
+      return null;
+    }
+
+    // Median of an array; Infinity entries (no collision) sort to the end.
+    function median(arr) {
+      const s = [...arr].sort((a, b) => a - b);
+      const n = s.length;
+      return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    }
+
+    const SIM_COUNTS = [3, 5, 10];
+
+    function runSimulation() {
+      if (running) return;
+      running = true;
+      const btn = document.getElementById('run-btn');
+      const status = document.getElementById('sim-status');
+      btn.disabled = true;
+      status.textContent = 'Simulating…';
+
+      // Yield one frame so "Simulating…" actually paints before the (near-instant) work below runs.
+      setTimeout(() => {
+        const format = document.getElementById('format').value;
+        const log = document.getElementById('log');
+        log.innerHTML = '';
+
+        const N = keyspaceSize(format);
+        document.getElementById('stat-keyspace').textContent = N.toLocaleString();
+
+        if (N <= 1) {
+          log.innerHTML = '<div class="log-line log-error">Format has no # digits to randomize.</div>';
+          ['stat-runtime', 'stat-rate', 'stat-collision', 'stat-sim-3', 'stat-sim-5', 'stat-sim-10'].forEach((id) => {
+            document.getElementById(id).textContent = '-';
+          });
+          btn.disabled = false;
+          status.textContent = 'Done';
+          running = false;
+          return;
+        }
+
+        // Cap the run so huge keyspaces (e.g. SSNs) don't freeze the tab or flood the DOM with lines.
+        const maxN = Math.max(20, Math.min(100000, Math.ceil(Math.sqrt(2 * N * Math.log(2)) * 3)));
+        document.getElementById('chart-subtitle').textContent = 'Keyspace: ' + N.toLocaleString() + ' possible IDs';
+
+        const t0 = performance.now();
+
+        // Generation is just random draws, so run the whole thing instantly up front;
+        // the log below only re-plays it slowly for visual effect.
+        const seen = new Map();
+        const entries = [];
+        let collisionPoint = null;
+        for (let i = 1; i <= maxN; i++) {
+          const id = generateId(format);
+          if (seen.has(id)) {
+            entries.push({ i, id, collidesWith: seen.get(id) });
+            collisionPoint = { x: i, y: theoreticalP(i, N) };
+            break;
+          }
+          seen.set(id, i);
+          entries.push({ i, id });
+        }
+        renderChart(N, maxN, collisionPoint, entries);
+
+        // Render every line in one pass (string-building, not DOM calls per line) for max speed.
+        let html = entries.map((e) =>
+          '<div class="log-line' + (e.collidesWith ? ' log-collision' : '') + '">' +
+          'Generated ID #' + e.i + ': ' + e.id +
+          (e.collidesWith ? '  <- COLLISION with #' + e.collidesWith : '') +
+          '</div>'
+        ).join('');
+        if (!collisionPoint) {
+          html += '<div class="log-line log-info">No collision after ' + maxN.toLocaleString() + ' IDs.</div>';
+        }
+        log.innerHTML = html;
+        log.scrollTop = log.scrollHeight;
+
+        const elapsedMs = performance.now() - t0;
+        const rate = elapsedMs > 0 ? entries.length / (elapsedMs / 1000) : entries.length;
+        document.getElementById('stat-runtime').textContent = elapsedMs.toFixed(1) + ' ms';
+        document.getElementById('stat-rate').textContent = Math.round(rate).toLocaleString() + ' /sec';
+        document.getElementById('stat-collision').textContent = collisionPoint ? '#' + collisionPoint.x : 'none';
+
+        // Run #1 is the one shown above; runs #2-10 happen silently and don't touch the UI.
+        const runs = [collisionPoint ? collisionPoint.x : Infinity];
+        for (let j = 1; j < 10; j++) runs.push(simulateOnce(format, maxN) ?? Infinity);
+
+        SIM_COUNTS.forEach((k) => {
+          const m = median(runs.slice(0, k));
+          document.getElementById('stat-sim-' + k).textContent =
+            isFinite(m) ? (Number.isInteger(m) ? m : m.toFixed(1)) : '> ' + maxN.toLocaleString();
+        });
+        
+        btn.disabled = false;
+        status.textContent = 'Done';
+        running = false;
+      }, 0);
+    }
+
+    document.getElementById('run-btn').addEventListener('click', runSimulation);
+
+    // Initial empty chart so the panel isn't blank before the first run.
+    renderChart(keyspaceSize(document.getElementById('format').value) || 1, 100, null);
+  </script>
+</body>
+</html>
