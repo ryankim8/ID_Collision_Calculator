@@ -1,6 +1,6 @@
 # ID Collision Calculator
 
-An interactive web application that calculates the probability of generating duplicate IDs within a given ID format using the birthday problem.
+An interactive web application that calculates the probability of generating duplicate IDs within a given ID format using the birthday problem. (Math55 Project)
 
 ## Link
 https://id-collision-calculator.onrender.com/ \
